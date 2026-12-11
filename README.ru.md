@@ -48,7 +48,8 @@ warp-awg-gen.exe -o warp.conf                # использует кеш (бе
 Управляют структурой случайного наполнения I2-I5.
 
 ```
-warp-awg-gen.exe --mask quic -o warp.conf   # QUIC-стиль (по умолчанию)
+warp-awg-gen.exe --mask random -o warp.conf  # случайный CPS preset (по умолчанию)
+warp-awg-gen.exe --mask quic -o warp.conf    # QUIC-стиль
 warp-awg-gen.exe --mask dns -o warp.conf    # DNS-размер
 warp-awg-gen.exe --mask sip -o warp.conf    # SIP-размер
 ```
@@ -58,7 +59,7 @@ I1 всегда использует реальный WARP QUIC-пакет не�
 ### Отключение CPS
 
 ```
-warp-awg-gen.exe --transport none -o warp-plain.conf
+warp-awg-gen.exe --mask none -o warp-no-cps.conf
 ```
 
 Создает обычный WireGuard-конфиг без CPS-маскировки.
@@ -138,8 +139,8 @@ RekeyTimeout = 3-7
 RejectAfterTime = 150-180 
 KeepaliveTimeout = 5-15 
 MaxHandshakeAttempts = 15-20 
-RandomTrailers = on 
-DisableCookies = on 
+RandomTrailers = off 
+DisableCookies = off 
 
 [Peer]
 PublicKey = bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=
@@ -174,7 +175,7 @@ warp-awg-gen.exe --endpoint 162.159.192.1:943 -o warp.conf
 Если проблема не решается, отключите CPS и попробуйте снова:
 
 ```
-warp-awg-gen.exe --transport none -o warp-plain.conf
+warp-awg-gen.exe --mask none -o warp-no-cps.conf
 ```
 
 ### "no IPv4 address assigned"
@@ -183,7 +184,7 @@ API вернул неожиданный формат ответа. Обычно 
 
 ### Конфиг подключается, но трафик не проходит
 
-Убедитесь, что указан `--mtu 1280`. Если DPI все еще блокирует трафик, CPS-маскировки может быть недостаточно в вашей сети. Попробуйте режим `--transport none`, чтобы проверить, влияет ли CPS на проблему, или используйте другую маску.
+Убедитесь, что указан `--mtu 1280`. Если DPI все еще блокирует трафик, CPS-маскировки может быть недостаточно в вашей сети. Попробуйте режим `--mask none`, чтобы проверить, влияет ли CPS на проблему, или используйте другую маску.
 
 ### --from-hex не работает
 

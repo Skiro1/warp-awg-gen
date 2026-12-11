@@ -1,3 +1,5 @@
-warp-awg-gen.exe
+﻿warp-awg-gen.exe
 *.conf
 warp-reg.json
+*.exe
+dist/

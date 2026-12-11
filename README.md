@@ -13,6 +13,7 @@ Generates AmneziaWG 3.1 configuration files for Cloudflare WARP with full CPS ca
 - CPS (Camouflage Packet Sending) for DPI bypass using real WARP QUIC packets
 - Protocol presets for I2-I5 randomization
 - Custom AWG parameters (Jc, Jmin, Jmax, S1-S4, H1-H4)
+- AWG 3+ / 3.1+ fields support (timings, ContentPaddingAddition, RandomTrailers, DisableCookies, HeaderProtectionKey)
 - Custom CPS expressions (I1-I5)
 - Hex dump to CPS conversion (Wireshark -> I1)
 - YAML configuration file support
@@ -48,12 +49,13 @@ Cache file location (default): `warp-reg.json` in the current directory. Lifetim
 
 ### Protocol masks
 
-Controls the structure of I2-I5 random padding.
+Controls CPS preset (`quic`, `dns`, `sip`, `random`, `none`). Default: `random`.
 
 ```
-warp-awg-gen.exe --mask quic -o warp.conf   # QUIC-style padding (default)
-warp-awg-gen.exe --mask dns -o warp.conf    # DNS-sized padding
-warp-awg-gen.exe --mask sip -o warp.conf    # SIP-sized padding
+warp-awg-gen.exe --mask random -o warp.conf  # random CPS preset (default)
+warp-awg-gen.exe --mask quic -o warp.conf    # QUIC preset
+warp-awg-gen.exe --mask dns -o warp.conf     # DNS preset
+warp-awg-gen.exe --mask sip -o warp.conf     # SIP preset
 ```
 
 I1 always uses a real captured WARP QUIC payload regardless of the selected mask.
@@ -61,10 +63,12 @@ I1 always uses a real captured WARP QUIC payload regardless of the selected mask
 ### Disable CPS
 
 ```
-warp-awg-gen.exe --transport none -o warp-plain.conf
+warp-awg-gen.exe --mask none -o warp-no-cps.conf
+# legacy alias also works:
+warp-awg-gen.exe --transport none -o warp-no-cps.conf
 ```
 
-Generates a standard WireGuard config without CPS camouflage.
+Disables CPS (I1-I5) camouflage. Note: the generated config still includes AWG/AmneziaWG parameters unless you change them manually.
 
 ### YAML configuration
 
@@ -100,15 +104,34 @@ warp-awg-gen.exe --endpoint engage.cloudflareclient.com:2408 -o warp.conf
 warp-awg-gen.exe --endpoint 162.159.192.1:943 -o warp.conf
 ```
 
-By default, the fastest endpoint is selected automatically via TCP latency test.
+By default, the fastest endpoint is selected automatically via TCP latency test (probes known WARP IPs on TCP/443, then picks a random WARP port).
 
 ### Additional options
 
 ```
 --dns        DNS servers (default: 1.1.1.1, 1.0.0.1, 2606:4700:4700::1111, 2606:4700:4700::1001)
 --mtu        MTU (default: 1280)
---keepalive  PersistentKeepalive interval (default: 25)
+--keepalive  PersistentKeepalive interval (default: 25; 0 disables)
 --reg-cache  Registration cache file path (default: warp-reg.json)
+--fresh-reg  Force fresh registration (ignore cache)
+```
+
+### AWG 3+ / 3.1+ options
+
+Target compatibility: **AmneziaWG 3.1 (amneziawg-go v3.1.x line)**.
+
+Defaults are emitted automatically, but can be overridden:
+
+```
+--content-padding "10-100"
+--rekey-after-time "100-120"
+--rekey-timeout "3-7"
+--reject-after-time "150-180"
+--keepalive-timeout "5-15"
+--max-handshake-attempts "15-20"
+--random-trailers on|off
+--disable-cookies on|off
+--header-protection-key <key>   # AWG 3+, requires S1-S4 >= 12
 ```
 
 ## Generated config example
@@ -141,15 +164,15 @@ RekeyTimeout = 3-7
 RejectAfterTime = 150-180 
 KeepaliveTimeout = 5-15 
 MaxHandshakeAttempts = 15-20 
-RandomTrailers = on 
-DisableCookies = on 
+RandomTrailers = off 
+DisableCookies = off 
 
 
 [Peer]
 PublicKey = bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=
 AllowedIPs = 0.0.0.0/0, ::/0
-Endpoint = 162.159.192.1:943 (or fastest detected endpoint)
-PersistentKeepalive = 25-35
+Endpoint = 162.159.192.1:2408
+PersistentKeepalive = 25
 ```
 
 ## Troubleshooting
@@ -178,7 +201,7 @@ warp-awg-gen.exe --endpoint 162.159.192.1:943 -o warp.conf
 If the issue persists, disable CPS and try again:
 
 ```
-warp-awg-gen.exe --transport none -o warp-plain.conf
+warp-awg-gen.exe --mask none -o warp-no-cps.conf
 ```
 
 ### "no IPv4 address assigned"
@@ -187,7 +210,7 @@ The WARP API returned an unexpected response format. This usually means the API 
 
 ### Config connects but traffic does not pass through
 
-Ensure `--mtu 1280` is set. If DPI is still blocking traffic, CPS may not be sufficient on your network. Try the `--transport none` mode to verify whether CPS is the issue, or use a different mask.
+Ensure `--mtu 1280` is set. If DPI is still blocking traffic, CPS may not be sufficient on your network. Try `--mask none` to verify whether CPS is the issue, or try a different mask.
 
 ### --from-hex does nothing
 

@@ -8,9 +8,7 @@ import (
 	"warp-awg-gen/internal/warp"
 )
 
-var warpAllowedIPs = "" +
-	"0.0.0.0/0, ::/0"
-
+var warpAllowedIPs = "0.0.0.0/0, ::/0"
 
 var defaultDNS = "1.1.1.1, 1.0.0.1, 2606:4700:4700::1111, 2606:4700:4700::1001"
 
@@ -81,6 +79,9 @@ func (c *WireConfig) Build() (string, error) {
 		if c.Params.H4 != "" {
 			b.WriteString(fmt.Sprintf("H4 = %s\n", c.Params.H4))
 		}
+		if c.Params.HeaderProtectionKey != "" {
+			b.WriteString(fmt.Sprintf("HeaderProtectionKey = %s\n", c.Params.HeaderProtectionKey))
+		}
 	}
 
 	if c.CPS != nil {
@@ -100,24 +101,45 @@ func (c *WireConfig) Build() (string, error) {
 			b.WriteString(fmt.Sprintf("I5 = %s\n", c.CPS.I5))
 		}
 	}
-	    
-	    b.WriteString(fmt.Sprintf("ContentPaddingAddition = 10-100 \n"))
-	    b.WriteString(fmt.Sprintf("RekeyAfterTime = 100-120 \n"))
-        b.WriteString(fmt.Sprintf("RekeyTimeout = 3-7 \n"))
-        b.WriteString(fmt.Sprintf("RejectAfterTime = 150-180 \n"))
-        b.WriteString(fmt.Sprintf("KeepaliveTimeout = 5-15 \n"))
-        b.WriteString(fmt.Sprintf("MaxHandshakeAttempts = 15-20 \n"))
-        b.WriteString(fmt.Sprintf("RandomTrailers = on \n"))
-        b.WriteString(fmt.Sprintf("DisableCookies = on \n"))
 
-
-	peerPubKey := ""
-	endpoint := c.Endpoint
-	if len(c.WarpConfig.Config.Peers) > 0 {
-		peerPubKey = c.WarpConfig.Config.Peers[0].PublicKey
-		if endpoint == "" {
-			endpoint, _ = SelectFastestEndpoint()
+	if c.Params != nil {
+		if c.Params.ContentPaddingAddition != "" {
+			b.WriteString(fmt.Sprintf("ContentPaddingAddition = %s\n", c.Params.ContentPaddingAddition))
 		}
+		if c.Params.RekeyAfterTime != "" {
+			b.WriteString(fmt.Sprintf("RekeyAfterTime = %s\n", c.Params.RekeyAfterTime))
+		}
+		if c.Params.RekeyTimeout != "" {
+			b.WriteString(fmt.Sprintf("RekeyTimeout = %s\n", c.Params.RekeyTimeout))
+		}
+		if c.Params.RejectAfterTime != "" {
+			b.WriteString(fmt.Sprintf("RejectAfterTime = %s\n", c.Params.RejectAfterTime))
+		}
+		if c.Params.KeepaliveTimeout != "" {
+			b.WriteString(fmt.Sprintf("KeepaliveTimeout = %s\n", c.Params.KeepaliveTimeout))
+		}
+		if c.Params.MaxHandshakeAttempts != "" {
+			b.WriteString(fmt.Sprintf("MaxHandshakeAttempts = %s\n", c.Params.MaxHandshakeAttempts))
+		}
+		if c.Params.RandomTrailers != "" {
+			b.WriteString(fmt.Sprintf("RandomTrailers = %s\n", c.Params.RandomTrailers))
+		}
+		if c.Params.DisableCookies != "" {
+			b.WriteString(fmt.Sprintf("DisableCookies = %s\n", c.Params.DisableCookies))
+		}
+	}
+
+	if len(c.WarpConfig.Config.Peers) == 0 || c.WarpConfig.Config.Peers[0].PublicKey == "" {
+		return "", fmt.Errorf("no WARP peer public key in registration data")
+	}
+
+	peerPubKey := c.WarpConfig.Config.Peers[0].PublicKey
+	endpoint := c.Endpoint
+	if endpoint == "" {
+		endpoint, _ = SelectFastestEndpoint()
+	}
+	if endpoint == "" {
+		return "", fmt.Errorf("no endpoint selected")
 	}
 
 	b.WriteString("\n[Peer]\n")

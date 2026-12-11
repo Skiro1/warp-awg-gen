@@ -19,16 +19,17 @@ keepalive: 25
 # MTU
 mtu: 1280
 
-# Transport protocol to mimic: quic, dns, sip, none
-transport: "none"
-
-# Protocol mask preset: quic, dns, sip, random
+# CPS mask preset: quic, dns, sip, random, none
+# "none" disables CPS camouflage (plain WG-compatible tunnel params are still AmneziaWG fields unless you remove them manually).
 mask: "random"
+
+# Legacy alias for mask (quic, dns, sip, none). Prefer "mask".
+transport: ""
 
 # Hex dump from Wireshark (converted to I1 CPS packet)
 from_hex: ""
 
-# AmneziaWG parameters (leave empty for auto-generation)
+# AmneziaWG parameters (leave empty for auto-generation/defaults)
 awg:
   jc: ~       # Junk packet count (0-10)
   jmin: ~     # Junk packet min size (64-1024)
@@ -41,6 +42,17 @@ awg:
   h2: ~       # H2 range (non-overlapping with H1)
   h3: ~       # H3 range (non-overlapping with H1,H2)
   h4: ~       # H4 range (non-overlapping with H1-H3)
+
+  # AWG 3+ / 3.1+ (defaults are applied automatically)
+  header_protection_key: ~     # AWG 3+ key (requires S1-S4 >= 12)
+  content_padding_addition: ~  # e.g. "10-100"
+  rekey_after_time: ~          # e.g. "100-120"
+  rekey_timeout: ~             # e.g. "3-7"
+  reject_after_time: ~         # e.g. "150-180"
+  keepalive_timeout: ~         # e.g. "5-15"
+  max_handshake_attempts: ~    # e.g. "15-20"
+  random_trailers: ~           # "on"/"off" (AWG 3.1+)
+  disable_cookies: ~           # "on"/"off" (AWG 3.1+)
 
 # CPS packets (I1-I5) - Custom Protocol Signature
 # Leave empty for auto-generation based on mask

@@ -16,6 +16,17 @@ type AWGParams struct {
 	H2   string `yaml:"h2"`
 	H3   string `yaml:"h3"`
 	H4   string `yaml:"h4"`
+
+	// AWG 3+ / 3.1+ (AmneziaWG 1.5+)
+	HeaderProtectionKey    string `yaml:"header_protection_key"`
+	ContentPaddingAddition string `yaml:"content_padding_addition"`
+	RekeyAfterTime         string `yaml:"rekey_after_time"`
+	RekeyTimeout           string `yaml:"rekey_timeout"`
+	RejectAfterTime        string `yaml:"reject_after_time"`
+	KeepaliveTimeout       string `yaml:"keepalive_timeout"`
+	MaxHandshakeAttempts   string `yaml:"max_handshake_attempts"`
+	RandomTrailers         string `yaml:"random_trailers"`
+	DisableCookies         string `yaml:"disable_cookies"`
 }
 
 func GenerateDefaultParams() *AWGParams {
@@ -31,6 +42,16 @@ func GenerateDefaultParams() *AWGParams {
 		H2:   "2",
 		H3:   "3",
 		H4:   "4",
+
+		// Defaults for AWG 3+ / 3.1+ fields.
+		ContentPaddingAddition: "10-100",
+		RekeyAfterTime:         "100-120",
+		RekeyTimeout:           "3-7",
+		RejectAfterTime:        "150-180",
+		KeepaliveTimeout:       "5-15",
+		MaxHandshakeAttempts:   "15-20",
+		RandomTrailers:         "off",
+		DisableCookies:         "off",
 	}
 }
 

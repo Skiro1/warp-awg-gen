@@ -34,6 +34,17 @@ type Config struct {
 		H2   *string `yaml:"h2"`
 		H3   *string `yaml:"h3"`
 		H4   *string `yaml:"h4"`
+
+		// AWG 3+ / 3.1+
+		HeaderProtectionKey    *string `yaml:"header_protection_key"`
+		ContentPaddingAddition *string `yaml:"content_padding_addition"`
+		RekeyAfterTime         *string `yaml:"rekey_after_time"`
+		RekeyTimeout           *string `yaml:"rekey_timeout"`
+		RejectAfterTime        *string `yaml:"reject_after_time"`
+		KeepaliveTimeout       *string `yaml:"keepalive_timeout"`
+		MaxHandshakeAttempts   *string `yaml:"max_handshake_attempts"`
+		RandomTrailers         *string `yaml:"random_trailers"`
+		DisableCookies         *string `yaml:"disable_cookies"`
 	} `yaml:"awg"`
 
 	CPS struct {
@@ -74,6 +85,17 @@ type CLIFlags struct {
 	I3         string
 	I4         string
 	I5         string
+
+	// AWG 3+ / 3.1+
+	HeaderProtectionKey    string
+	ContentPaddingAddition string
+	RekeyAfterTime         string
+	RekeyTimeout           string
+	RejectAfterTime        string
+	KeepaliveTimeout       string
+	MaxHandshakeAttempts   string
+	RandomTrailers         string
+	DisableCookies         string
 }
 
 func Default() *Config {
@@ -82,7 +104,7 @@ func Default() *Config {
 		Endpoint:  "",
 		Keepalive: 25,
 		MTU:       1280,
-		Transport: "none",
+		Transport: "",
 		Mask:      "random",
 	}
 	return cfg
@@ -114,6 +136,8 @@ func Merge(cfg *Config, flags *CLIFlags) *Config {
 	result.LicenseKey = cfg.LicenseKey
 	result.Output = cfg.Output
 	result.FromHex = cfg.FromHex
+	result.RegCache = cfg.RegCache
+	result.FreshReg = cfg.FreshReg
 
 	if cfg.AWG.S1 != nil {
 		result.AWG.S1 = cfg.AWG.S1
@@ -138,6 +162,33 @@ func Merge(cfg *Config, flags *CLIFlags) *Config {
 	}
 	if cfg.AWG.H4 != nil {
 		result.AWG.H4 = cfg.AWG.H4
+	}
+	if cfg.AWG.HeaderProtectionKey != nil {
+		result.AWG.HeaderProtectionKey = cfg.AWG.HeaderProtectionKey
+	}
+	if cfg.AWG.ContentPaddingAddition != nil {
+		result.AWG.ContentPaddingAddition = cfg.AWG.ContentPaddingAddition
+	}
+	if cfg.AWG.RekeyAfterTime != nil {
+		result.AWG.RekeyAfterTime = cfg.AWG.RekeyAfterTime
+	}
+	if cfg.AWG.RekeyTimeout != nil {
+		result.AWG.RekeyTimeout = cfg.AWG.RekeyTimeout
+	}
+	if cfg.AWG.RejectAfterTime != nil {
+		result.AWG.RejectAfterTime = cfg.AWG.RejectAfterTime
+	}
+	if cfg.AWG.KeepaliveTimeout != nil {
+		result.AWG.KeepaliveTimeout = cfg.AWG.KeepaliveTimeout
+	}
+	if cfg.AWG.MaxHandshakeAttempts != nil {
+		result.AWG.MaxHandshakeAttempts = cfg.AWG.MaxHandshakeAttempts
+	}
+	if cfg.AWG.RandomTrailers != nil {
+		result.AWG.RandomTrailers = cfg.AWG.RandomTrailers
+	}
+	if cfg.AWG.DisableCookies != nil {
+		result.AWG.DisableCookies = cfg.AWG.DisableCookies
 	}
 	if cfg.AWG.Jc != nil {
 		result.AWG.Jc = cfg.AWG.Jc
@@ -177,10 +228,10 @@ func Merge(cfg *Config, flags *CLIFlags) *Config {
 	if flags.Endpoint != "" {
 		result.Endpoint = flags.Endpoint
 	}
-	if flags.Keepalive > 0 {
+	if flags.Keepalive >= 0 {
 		result.Keepalive = flags.Keepalive
 	}
-	if flags.MTU > 0 {
+	if flags.MTU >= 0 {
 		result.MTU = flags.MTU
 	}
 	if flags.Mask != "" {
@@ -193,15 +244,15 @@ func Merge(cfg *Config, flags *CLIFlags) *Config {
 		result.FromHex = flags.FromHex
 	}
 
-	if flags.Jc > 0 {
+	if flags.Jc >= 0 {
 		v := flags.Jc
 		result.AWG.Jc = &v
 	}
-	if flags.Jmin > 0 {
+	if flags.Jmin >= 0 {
 		v := flags.Jmin
 		result.AWG.Jmin = &v
 	}
-	if flags.Jmax > 0 {
+	if flags.Jmax >= 0 {
 		v := flags.Jmax
 		result.AWG.Jmax = &v
 	}
@@ -232,6 +283,33 @@ func Merge(cfg *Config, flags *CLIFlags) *Config {
 	}
 	if flags.H4 != "" {
 		result.AWG.H4 = &flags.H4
+	}
+	if flags.HeaderProtectionKey != "" {
+		result.AWG.HeaderProtectionKey = &flags.HeaderProtectionKey
+	}
+	if flags.ContentPaddingAddition != "" {
+		result.AWG.ContentPaddingAddition = &flags.ContentPaddingAddition
+	}
+	if flags.RekeyAfterTime != "" {
+		result.AWG.RekeyAfterTime = &flags.RekeyAfterTime
+	}
+	if flags.RekeyTimeout != "" {
+		result.AWG.RekeyTimeout = &flags.RekeyTimeout
+	}
+	if flags.RejectAfterTime != "" {
+		result.AWG.RejectAfterTime = &flags.RejectAfterTime
+	}
+	if flags.KeepaliveTimeout != "" {
+		result.AWG.KeepaliveTimeout = &flags.KeepaliveTimeout
+	}
+	if flags.MaxHandshakeAttempts != "" {
+		result.AWG.MaxHandshakeAttempts = &flags.MaxHandshakeAttempts
+	}
+	if flags.RandomTrailers != "" {
+		result.AWG.RandomTrailers = &flags.RandomTrailers
+	}
+	if flags.DisableCookies != "" {
+		result.AWG.DisableCookies = &flags.DisableCookies
 	}
 	if flags.I1 != "" {
 		result.CPS.I1 = &flags.I1
@@ -288,6 +366,33 @@ func ConfigToAWGParams(cfg *Config) *awg.AWGParams {
 	if cfg.AWG.H4 != nil {
 		p.H4 = *cfg.AWG.H4
 	}
+	if cfg.AWG.HeaderProtectionKey != nil {
+		p.HeaderProtectionKey = *cfg.AWG.HeaderProtectionKey
+	}
+	if cfg.AWG.ContentPaddingAddition != nil {
+		p.ContentPaddingAddition = *cfg.AWG.ContentPaddingAddition
+	}
+	if cfg.AWG.RekeyAfterTime != nil {
+		p.RekeyAfterTime = *cfg.AWG.RekeyAfterTime
+	}
+	if cfg.AWG.RekeyTimeout != nil {
+		p.RekeyTimeout = *cfg.AWG.RekeyTimeout
+	}
+	if cfg.AWG.RejectAfterTime != nil {
+		p.RejectAfterTime = *cfg.AWG.RejectAfterTime
+	}
+	if cfg.AWG.KeepaliveTimeout != nil {
+		p.KeepaliveTimeout = *cfg.AWG.KeepaliveTimeout
+	}
+	if cfg.AWG.MaxHandshakeAttempts != nil {
+		p.MaxHandshakeAttempts = *cfg.AWG.MaxHandshakeAttempts
+	}
+	if cfg.AWG.RandomTrailers != nil {
+		p.RandomTrailers = *cfg.AWG.RandomTrailers
+	}
+	if cfg.AWG.DisableCookies != nil {
+		p.DisableCookies = *cfg.AWG.DisableCookies
+	}
 
 	return p
 }
@@ -317,4 +422,25 @@ func ConfigToCPS(cfg *Config) *awg.CPSPackets {
 	}
 
 	return cps
+}
+
+func Validate(cfg *Config) error {
+	allowedMasks := map[string]bool{"": true, "random": true, "quic": true, "dns": true, "sip": true, "none": true}
+	if !allowedMasks[cfg.Mask] {
+		return fmt.Errorf("invalid mask %q (allowed: random, quic, dns, sip, none)", cfg.Mask)
+	}
+	allowedTransport := map[string]bool{"": true, "none": true, "quic": true, "dns": true, "sip": true}
+	if !allowedTransport[cfg.Transport] {
+		return fmt.Errorf("invalid transport %q (allowed: quic, dns, sip, none)", cfg.Transport)
+	}
+	if cfg.MTU < 0 {
+		return fmt.Errorf("mtu must be >= 0")
+	}
+	if cfg.Keepalive < 0 {
+		return fmt.Errorf("keepalive must be >= 0")
+	}
+	if cfg.AWG.Jmin != nil && cfg.AWG.Jmax != nil && *cfg.AWG.Jmin > *cfg.AWG.Jmax {
+		return fmt.Errorf("jmin (%d) must be <= jmax (%d)", *cfg.AWG.Jmin, *cfg.AWG.Jmax)
+	}
+	return nil
 }

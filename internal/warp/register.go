@@ -49,16 +49,16 @@ type InterfaceAddresses struct {
 }
 
 type RegistrationResponse struct {
-	ID          string               `json:"id"`
-	Token       string               `json:"token"`
-	Account     AccountInfo          `json:"account"`
-	Config      *RegistrationConfig  `json:"config"`
-	WarpEnabled bool                 `json:"warp_enabled"`
+	ID          string              `json:"id"`
+	Token       string              `json:"token"`
+	Account     AccountInfo         `json:"account"`
+	Config      *RegistrationConfig `json:"config"`
+	WarpEnabled bool                `json:"warp_enabled"`
 }
 
 type RegistrationConfig struct {
-	ClientID  string       `json:"client_id"`
-	Peers     []PeerInfo   `json:"peers"`
+	ClientID  string             `json:"client_id"`
+	Peers     []PeerInfo         `json:"peers"`
 	Addresses InterfaceAddresses `json:"-"`
 }
 
@@ -148,7 +148,8 @@ var apiPrefixes = []string{
 func randomHex(n int) string {
 	b := make([]byte, n)
 	if _, err := rand.Read(b); err != nil {
-		return "0000"
+		// crypto/rand failure is unexpected; keep length/format valid (zeroed bytes).
+		return hex.EncodeToString(b)
 	}
 	return hex.EncodeToString(b)
 }
@@ -235,8 +236,17 @@ func Register(kp *KeyPair) (*RegistrationResponse, error) {
 			if wrapped.Result == nil {
 				return nil, fmt.Errorf("empty result in API response")
 			}
+			if !wrapped.Success {
+				// Some responses may omit success; require a usable result at minimum.
+				if wrapped.Result.ID == "" || wrapped.Result.Token == "" {
+					return nil, fmt.Errorf("API reported unsuccessful registration without usable result")
+				}
+			}
 			if !wrapped.Result.WarpEnabled {
-				_ = patchReg(prefix, wrapped.Result.ID, map[string]interface{}{"warp_enabled": true}, wrapped.Result.Token)
+				if err := patchReg(prefix, wrapped.Result.ID, map[string]interface{}{"warp_enabled": true}, wrapped.Result.Token); err != nil {
+					// Non-fatal: registration itself succeeded.
+					fmt.Printf("Warning: failed to enable WARP for registration: %v\n", err)
+				}
 			}
 			return wrapped.Result, nil
 		}
@@ -251,7 +261,18 @@ func Register(kp *KeyPair) (*RegistrationResponse, error) {
 }
 
 func ApplyLicenseKey(regID, licenseKey, token string) error {
-	return patchReg(apiPrefixes[0], regID, licenseRequest{LicenseKey: licenseKey}, token)
+	var lastErr error
+	for _, prefix := range apiPrefixes {
+		if err := patchReg(prefix, regID, licenseRequest{LicenseKey: licenseKey}, token); err != nil {
+			lastErr = err
+			continue
+		}
+		return nil
+	}
+	if lastErr == nil {
+		lastErr = fmt.Errorf("no API prefixes configured")
+	}
+	return lastErr
 }
 
 func SaveRegistrationCache(path string, kp *KeyPair, reg *RegistrationResponse) error {
@@ -265,7 +286,7 @@ func SaveRegistrationCache(path string, kp *KeyPair, reg *RegistrationResponse) 
 	if err != nil {
 		return fmt.Errorf("marshal cache: %w", err)
 	}
-	if err := os.WriteFile(path, data, 0644); err != nil {
+	if err := os.WriteFile(path, data, 0600); err != nil {
 		return fmt.Errorf("write cache: %w", err)
 	}
 	return nil
@@ -282,6 +303,18 @@ func LoadRegistrationCache(path string) (*KeyPair, *RegistrationResponse, error)
 	}
 	if time.Since(cache.SavedAt) > regCacheTTL {
 		return nil, nil, fmt.Errorf("cache expired (saved %v)", cache.SavedAt.Format(time.RFC3339))
+	}
+	if len(cache.PrivateKey) != 32 || len(cache.PublicKey) != 32 {
+		return nil, nil, fmt.Errorf("cache invalid: keypair missing or wrong size")
+	}
+	if cache.Registration == nil || cache.Registration.Config == nil {
+		return nil, nil, fmt.Errorf("cache invalid: registration data missing")
+	}
+	if cache.Registration.Config.Addresses.V4 == "" || cache.Registration.Config.Addresses.V6 == "" {
+		return nil, nil, fmt.Errorf("cache invalid: registration addresses missing")
+	}
+	if len(cache.Registration.Config.Peers) == 0 || cache.Registration.Config.Peers[0].PublicKey == "" {
+		return nil, nil, fmt.Errorf("cache invalid: peer data missing")
 	}
 	return &KeyPair{PrivateKey: cache.PrivateKey, PublicKey: cache.PublicKey}, cache.Registration, nil
 }

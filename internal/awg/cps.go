@@ -22,7 +22,8 @@ var warpCPSPayloads = []string{
 func randomCPSHex(n int) string {
 	b := make([]byte, n)
 	if _, err := rand.Read(b); err != nil {
-		return ""
+		// crypto/rand failure is unexpected; keep format valid (zeroed bytes).
+		return fmt.Sprintf("%x", b)
 	}
 	return fmt.Sprintf("%x", b)
 }
@@ -32,11 +33,31 @@ func pickRandomPayload() string {
 	return warpCPSPayloads[n]
 }
 
-func generateExtraCPS() string {
-	n := int(cryptoRandInt64(3)) + 1
+func generateExtraCPS(minBlocks, maxBlocks, minLen, maxLen int) string {
+	if minBlocks < 1 {
+		minBlocks = 1
+	}
+	if maxBlocks < minBlocks {
+		maxBlocks = minBlocks
+	}
+	if minLen < 1 {
+		minLen = 1
+	}
+	if maxLen < minLen {
+		maxLen = minLen
+	}
+
+	n := minBlocks
+	if spread := maxBlocks - minBlocks + 1; spread > 0 {
+		n = minBlocks + int(cryptoRandInt64(int64(spread)))
+	}
+
 	var result string
 	for i := 0; i < n; i++ {
-		length := int(cryptoRandInt64(48)) + 16
+		length := minLen
+		if spread := maxLen - minLen + 1; spread > 0 {
+			length = minLen + int(cryptoRandInt64(int64(spread)))
+		}
 		result += fmt.Sprintf("<b 0x%s>", randomCPSHex(length))
 	}
 	return result
@@ -50,14 +71,29 @@ func GenerateCPS(mask string) *CPSPackets {
 		return cps
 	}
 
-	// I1 always uses a real WARP CPS payload (verified QUIC packet, 1000+ bytes)
-	// Mask only affects I2-I5 random padding size
+	// I1 always uses a real WARP CPS payload (verified QUIC packet, 1000+ bytes).
 	cps.I1 = pickRandomPayload()
 
-	cps.I2 = generateExtraCPS()
-	cps.I3 = generateExtraCPS()
-	cps.I4 = generateExtraCPS()
-	cps.I5 = generateExtraCPS()
+	// Mask controls I2-I5 random padding profile.
+	var minBlocks, maxBlocks, minLen, maxLen int
+	switch mask {
+	case "quic":
+		minBlocks, maxBlocks, minLen, maxLen = 1, 3, 16, 120
+	case "dns":
+		minBlocks, maxBlocks, minLen, maxLen = 1, 2, 12, 48
+	case "sip":
+		minBlocks, maxBlocks, minLen, maxLen = 1, 2, 24, 96
+	case "random":
+		minBlocks, maxBlocks, minLen, maxLen = 1, 3, 16, 96
+	default:
+		// Unknown mask: keep random-like behavior.
+		minBlocks, maxBlocks, minLen, maxLen = 1, 3, 16, 96
+	}
+
+	cps.I2 = generateExtraCPS(minBlocks, maxBlocks, minLen, maxLen)
+	cps.I3 = generateExtraCPS(minBlocks, maxBlocks, minLen, maxLen)
+	cps.I4 = generateExtraCPS(minBlocks, maxBlocks, minLen, maxLen)
+	cps.I5 = generateExtraCPS(minBlocks, maxBlocks, minLen, maxLen)
 
 	return cps
 }

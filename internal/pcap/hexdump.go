@@ -13,11 +13,8 @@ func HexToCPS(hexStr string) string {
 		return -1
 	}, hexStr)
 
-	if len(cleaned) == 0 {
-		return ""
-	}
-
-	if len(cleaned) < 64 {
+	// Need at least 32 bytes (64 hex chars) and an even-length hex string.
+	if len(cleaned) < 64 || len(cleaned)%2 != 0 {
 		return ""
 	}
 
